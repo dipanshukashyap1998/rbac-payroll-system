@@ -2,65 +2,55 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\DTO\ProfessionalTaxData;
 use App\Http\Controllers\Controller;
-use App\Models\ProfessionalTax;
-use Illuminate\Http\Request;
+use App\Http\Requests\ProfessionalTaxRequest;
+use App\Services\TaxConfigurationService;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\View\View;
 
 class ProfessionalTaxController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     */
-    public function index()
+    public function __construct(private readonly TaxConfigurationService $service) {}
+
+    public function index(): View
     {
-        //
+        return view('admin.professional_taxes.index', ['professionalTaxes' => $this->service->professionalTaxes()]);
     }
 
-    /**
-     * Show the form for creating a new resource.
-     */
-    public function create()
+    public function create(): View
     {
-        //
+        return view('admin.professional_taxes.create');
     }
 
-    /**
-     * Store a newly created resource in storage.
-     */
-    public function store(Request $request)
+    public function store(ProfessionalTaxRequest $request): RedirectResponse
     {
-        //
+        $this->service->createProfessionalTax(ProfessionalTaxData::fromRequest($request));
+
+        return back();
     }
 
-    /**
-     * Display the specified resource.
-     */
-    public function show(ProfessionalTax $professionalTax)
+    public function show(int $professionalTax): View
     {
-        //
+        return view('admin.professional_taxes.show', ['professionalTax' => $this->service->findProfessionalTax($professionalTax)]);
     }
 
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(ProfessionalTax $professionalTax)
+    public function edit(int $professionalTax): View
     {
-        //
+        return view('admin.professional_taxes.edit', ['professionalTax' => $this->service->findProfessionalTax($professionalTax)]);
     }
 
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(Request $request, ProfessionalTax $professionalTax)
+    public function update(ProfessionalTaxRequest $request, int $professionalTax): RedirectResponse
     {
-        //
+        $this->service->updateProfessionalTax($professionalTax, ProfessionalTaxData::fromRequest($request));
+
+        return back();
     }
 
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(ProfessionalTax $professionalTax)
+    public function destroy(int $professionalTax): RedirectResponse
     {
-        //
+        $this->service->deleteProfessionalTax($professionalTax);
+
+        return back();
     }
 }

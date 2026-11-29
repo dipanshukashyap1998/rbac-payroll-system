@@ -2,27 +2,22 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\AuditLog;
+use App\DTO\AuditLogIndexQueryData;
+use App\Services\AuditLogService;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class AuditLogController extends Controller
 {
+    public function __construct(private readonly AuditLogService $service) {}
+
     public function index(Request $request): View
     {
         $user = $request->user();
         abort_unless($user->isAdmin(), 403, 'Only admin can view audit logs.');
 
-        $companyId = $user->ownedCompany()->value('id');
-
-        $auditLogs = AuditLog::query()
-            ->with('user')
-            ->where(function ($query) use ($companyId, $user) {
-                $query->where('user_id', $user->id)
-                    ->orWhereHas('user.userRoles', fn ($roleQuery) => $roleQuery->where('company_id', $companyId));
-            })
-            ->latest()
-            ->paginate(20);
+        $data = AuditLogIndexQueryData::fromRequest($request);
+        $auditLogs = $this->service->paginateForUser($data->userId);
 
         return view('audit_logs.index', compact('auditLogs'));
     }

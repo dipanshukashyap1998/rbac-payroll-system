@@ -2,24 +2,26 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Permission;
+use App\DTO\RoleMatrixData;
+use App\DTO\RoleUpdateData;
+use App\Http\Requests\RoleMatrixRequest;
+use App\Http\Requests\RoleUpdateRequest;
 use App\Models\Role;
+use App\Repositories\RoleRepository;
+use App\Services\RoleManagementService;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class RoleController extends Controller
 {
-    private const ALLOWED_ROLES = ['super_admin', 'admin', 'employee'];
+    public function __construct(
+        private readonly RoleRepository $repository,
+        private readonly RoleManagementService $service,
+    ) {}
 
     public function index(): View
     {
-        $roles = Role::query()
-            ->whereIn('name', self::ALLOWED_ROLES)
-            ->withCount(['permissions', 'userRoles'])
-            ->orderByRaw("CASE name WHEN 'super_admin' THEN 1 WHEN 'admin' THEN 2 WHEN 'employee' THEN 3 ELSE 99 END")
-            ->paginate(20);
+        $roles = $this->repository->paginate();
 
         return view('roles.index', compact('roles'));
     }
@@ -31,73 +33,35 @@ class RoleController extends Controller
 
     public function matrix(): View
     {
-        $roles = Role::query()
-            ->whereIn('name', self::ALLOWED_ROLES)
-            ->with(['permissions:id'])
-            ->orderByRaw("CASE name WHEN 'super_admin' THEN 1 WHEN 'admin' THEN 2 WHEN 'employee' THEN 3 ELSE 99 END")
-            ->get();
-        $permissions = Permission::query()->orderBy('name')->get();
+        $roles = $this->repository->matrixRoles();
+        $permissions = $this->repository->permissionsInNameOrder();
 
         return view('roles.matrix', compact('roles', 'permissions'));
     }
 
-    public function syncMatrix(Request $request): RedirectResponse
+    public function syncMatrix(RoleMatrixRequest $request): RedirectResponse
     {
-        $payload = $request->input('permissions', []);
-
-        $roles = Role::query()->whereIn('name', self::ALLOWED_ROLES)->with('permissions:id')->get();
-
-        foreach ($roles as $role) {
-            $selectedPermissionIds = collect($payload[$role->id] ?? [])
-                ->map(fn ($value) => (int) $value)
-                ->filter()
-                ->values()
-                ->all();
-
-            $role->permissions()->sync($selectedPermissionIds);
-        }
+        $this->service->syncMatrix(RoleMatrixData::fromRequest($request));
 
         return redirect()->route('roles.matrix')->with('status', 'Role permission matrix updated successfully.');
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(): RedirectResponse
     {
         abort(403, 'Only three system roles are allowed: SuperAdmin, Admin, Employee.');
     }
 
     public function edit(Role $role): View
     {
-        abort_unless(in_array($role->name, self::ALLOWED_ROLES, true), 404);
-
-        $permissionGroups = Permission::query()
-            ->orderBy('name')
-            ->get()
-            ->groupBy(fn (Permission $permission) => str($permission->name)->contains('.')
-                ? str($permission->name)->before('.')->replace('_', ' ')->title()->toString()
-                : 'General');
+        abort_unless($this->repository->isAllowedRole($role), 404);
+        $permissionGroups = $this->repository->permissionGroups();
 
         return view('roles.edit', compact('role', 'permissionGroups'));
     }
 
-    public function update(Request $request, Role $role): RedirectResponse
+    public function update(RoleUpdateRequest $request, Role $role): RedirectResponse
     {
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:255', Rule::unique('roles', 'name')->ignore($role->id)],
-            'permission_ids' => ['nullable', 'array'],
-            'permission_ids.*' => ['integer', 'exists:permissions,id'],
-        ]);
-
-        abort_unless(in_array($role->name, self::ALLOWED_ROLES, true), 404);
-
-        if (($data['name'] ?? null) !== $role->name) {
-            return back()->withErrors(['name' => 'Role name cannot be changed.'])->withInput();
-        }
-
-        $role->update([
-            'name' => $data['name'],
-        ]);
-
-        $role->permissions()->sync($data['permission_ids'] ?? []);
+        $this->service->update($role, RoleUpdateData::fromRequest($request));
 
         return redirect()->route('roles.index')->with('status', 'Role updated successfully.');
     }

@@ -2,121 +2,70 @@
 
 namespace App\Http\Controllers;
 
+use App\DTO\SalaryComponentStoreData;
+use App\DTO\SalaryComponentUpdateData;
+use App\Http\Requests\SalaryComponentStoreRequest;
+use App\Http\Requests\SalaryComponentUpdateRequest;
 use App\Models\SalaryComponent;
-use App\Models\SalaryStructure;
-use Illuminate\Http\Request;
+use App\Repositories\SalaryComponentRepository;
+use App\Services\SalaryComponentManagementService;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\View\View;
 
 class SalaryComponentController extends Controller
 {
-    /**
-     * Display components for a salary structure
-     */
-    public function index($salaryStructureId)
-    {
-        $salaryStructure = SalaryStructure::findOrFail($salaryStructureId);
+    public function __construct(
+        private readonly SalaryComponentRepository $repository,
+        private readonly SalaryComponentManagementService $service,
+    ) {}
 
-        $components = $salaryStructure->components()->get();
+    public function index($salaryStructureId): View
+    {
+        $salaryStructure = $this->service->findStructure((int) $salaryStructureId);
+        $components = $this->repository->components($salaryStructure);
 
         return view('salary-components.index', compact('salaryStructure', 'components'));
     }
 
-    /**
-     * Show the form for creating a new component
-     */
-    public function create($salaryStructureId)
+    public function create($salaryStructureId): View
     {
-        $salaryStructure = SalaryStructure::findOrFail($salaryStructureId);
+        $salaryStructure = $this->service->findStructure((int) $salaryStructureId);
 
         return view('salary-components.create', compact('salaryStructure'));
     }
 
-    /**
-     * Store a newly created component
-     */
-    public function store(Request $request, $salaryStructureId)
+    public function store(SalaryComponentStoreRequest $request, $salaryStructureId): RedirectResponse
     {
-        $salaryStructure = SalaryStructure::findOrFail($salaryStructureId);
-
-        $validated = $request->validate([
-            'component_name' => 'required|string|max:255',
-            'component_type' => 'required|in:earning,deduction',
-            'percentage' => 'nullable|numeric|min:0|max:100',
-            'fixed_amount' => 'nullable|numeric|min:0',
-            'description' => 'nullable|string',
-            'is_active' => 'boolean',
-        ]);
-
-        if (! $validated['percentage'] && ! $validated['fixed_amount']) {
-            return back()->withErrors(['percentage' => 'Either percentage or fixed amount is required']);
-        }
-
-        $validated['salary_structure_id'] = $salaryStructure->id;
-        $validated['is_active'] = $validated['is_active'] ?? true;
-
-        SalaryComponent::create($validated);
+        $salaryStructure = $this->service->findStructure((int) $salaryStructureId);
+        $this->service->store($salaryStructure, SalaryComponentStoreData::fromRequest($request));
 
         return redirect()->route('salary-structures.components.index', $salaryStructure)
             ->with('status', 'Component added successfully');
     }
 
-    /**
-     * Show the form for editing a component
-     */
-    public function edit($salaryStructureId, SalaryComponent $component)
+    public function edit($salaryStructureId, SalaryComponent $component): View
     {
-        $salaryStructure = SalaryStructure::findOrFail($salaryStructureId);
-
-        if ($component->salary_structure_id !== $salaryStructure->id) {
-            abort(404);
-        }
+        $salaryStructure = $this->service->findStructure((int) $salaryStructureId);
+        $this->service->authorizeComponent($salaryStructure, $component);
 
         return view('salary-components.edit', compact('salaryStructure', 'component'));
     }
 
-    /**
-     * Update the specified component
-     */
-    public function update(Request $request, $salaryStructureId, SalaryComponent $component)
+    public function update(SalaryComponentUpdateRequest $request, $salaryStructureId, SalaryComponent $component): RedirectResponse
     {
-        $salaryStructure = SalaryStructure::findOrFail($salaryStructureId);
-
-        if ($component->salary_structure_id !== $salaryStructure->id) {
-            abort(404);
-        }
-
-        $validated = $request->validate([
-            'component_name' => 'required|string|max:255',
-            'component_type' => 'required|in:earning,deduction',
-            'percentage' => 'nullable|numeric|min:0|max:100',
-            'fixed_amount' => 'nullable|numeric|min:0',
-            'description' => 'nullable|string',
-            'is_active' => 'boolean',
-        ]);
-
-        if (! $validated['percentage'] && ! $validated['fixed_amount']) {
-            return back()->withErrors(['percentage' => 'Either percentage or fixed amount is required']);
-        }
-
-        $validated['is_active'] = $validated['is_active'] ?? true;
-
-        $component->update($validated);
+        $salaryStructure = $this->service->findStructure((int) $salaryStructureId);
+        $this->service->authorizeComponent($salaryStructure, $component);
+        $this->service->update($component, SalaryComponentUpdateData::fromRequest($request));
 
         return redirect()->route('salary-structures.components.index', $salaryStructure)
             ->with('status', 'Component updated successfully');
     }
 
-    /**
-     * Delete the specified component
-     */
-    public function destroy($salaryStructureId, SalaryComponent $component)
+    public function destroy($salaryStructureId, SalaryComponent $component): RedirectResponse
     {
-        $salaryStructure = SalaryStructure::findOrFail($salaryStructureId);
-
-        if ($component->salary_structure_id !== $salaryStructure->id) {
-            abort(404);
-        }
-
-        $component->delete();
+        $salaryStructure = $this->service->findStructure((int) $salaryStructureId);
+        $this->service->authorizeComponent($salaryStructure, $component);
+        $this->service->delete($component);
 
         return redirect()->route('salary-structures.components.index', $salaryStructure)
             ->with('status', 'Component deleted successfully');

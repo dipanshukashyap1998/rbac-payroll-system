@@ -2,65 +2,55 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\DTO\TaxSlabData;
 use App\Http\Controllers\Controller;
-use App\Models\TaxSlab;
-use Illuminate\Http\Request;
+use App\Http\Requests\TaxSlabRequest;
+use App\Services\TaxConfigurationService;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\View\View;
 
 class TaxSlabController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     */
-    public function index()
+    public function __construct(private readonly TaxConfigurationService $service) {}
+
+    public function index(): View
     {
-        //
+        return view('admin.tax_slabs.index', ['taxSlabs' => $this->service->taxSlabs()]);
     }
 
-    /**
-     * Show the form for creating a new resource.
-     */
-    public function create()
+    public function create(): View
     {
-        //
+        return view('admin.tax_slabs.create');
     }
 
-    /**
-     * Store a newly created resource in storage.
-     */
-    public function store(Request $request)
+    public function store(TaxSlabRequest $request): RedirectResponse
     {
-        //
+        $this->service->createTaxSlab(TaxSlabData::fromRequest($request));
+
+        return back();
     }
 
-    /**
-     * Display the specified resource.
-     */
-    public function show(TaxSlab $taxSlab)
+    public function show(int $taxSlab): View
     {
-        //
+        return view('admin.tax_slabs.show', ['taxSlab' => $this->service->findTaxSlab($taxSlab)]);
     }
 
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(TaxSlab $taxSlab)
+    public function edit(int $taxSlab): View
     {
-        //
+        return view('admin.tax_slabs.edit', ['taxSlab' => $this->service->findTaxSlab($taxSlab)]);
     }
 
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(Request $request, TaxSlab $taxSlab)
+    public function update(TaxSlabRequest $request, int $taxSlab): RedirectResponse
     {
-        //
+        $this->service->updateTaxSlab($taxSlab, TaxSlabData::fromRequest($request));
+
+        return back();
     }
 
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(TaxSlab $taxSlab)
+    public function destroy(int $taxSlab): RedirectResponse
     {
-        //
+        $this->service->deleteTaxSlab($taxSlab);
+
+        return back();
     }
 }
