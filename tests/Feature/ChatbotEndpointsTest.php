@@ -43,7 +43,12 @@ class ChatbotEndpointsTest extends TestCase
                 && str_contains($prompt, 'How do I submit leave?')
                 && str_contains($prompt, 'Register an admin account')
                 && str_contains($prompt, 'Attendance and Payable Days')
-                && str_contains($prompt, 'Keep the answer under 100 words')
+                && str_contains($prompt, 'not like a search result or canned report')
+                && str_contains($prompt, 'Acknowledge the user\'s situation naturally')
+                && str_contains($prompt, 'When a user asks how to contact support')
+                && str_contains($prompt, 'dipanshukashyap.dev@gmail.com')
+                && str_contains($prompt, '9056569717')
+                && str_contains($prompt, 'Support & Contact')
                 && ! str_contains($prompt, 'Company Test')
                 && ! str_contains($prompt, 'payrolls');
         });

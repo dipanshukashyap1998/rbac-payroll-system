@@ -24,6 +24,12 @@ class HelpCenterTest extends TestCase
             ->assertSee('Register an admin account')
             ->assertSee('Add an employee account')
             ->assertSee('Attendance and Payable Days')
-            ->assertSee('not currently operational');
+            ->assertSee('not currently operational')
+            ->assertSee('Support & Contact')
+            ->assertSee('mailto:dipanshukashyap.dev@gmail.com')
+            ->assertSee('body=Hello%20Help%20Center')
+            ->assertSee('Email support')
+            ->assertSee('tel:+919056569717')
+            ->assertSee('Call 9056569717');
     }
 }

@@ -17,7 +17,7 @@
 
         <div class="chatbot-messages" data-chatbot-messages aria-live="polite">
             <div class="chatbot-message chatbot-message-assistant">
-                I can help with navigation, permissions, and general payroll workflow questions. I cannot access private records or change account data.
+                Hi! Tell me what's going on, and I'll do my best to help with the app's workflows. I can't see or change your account, but I can point you in the right direction.
             </div>
         </div>
 
