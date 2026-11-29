@@ -103,6 +103,10 @@ If you need payable-day support, contact your system administrator. Do not assum
 - **I cannot see a payslip:** confirm that the payslip is released and that your account has payslip permission.
 - **I need payroll or attendance processing:** those workflows are not currently available through the application UI.
 
+## Contact Support
+
+For help from the support team, email **dipanshukashyap.dev@gmail.com** or call **9056569717**. In the application, open **Support & Contact** in the sidebar and select **Email support** to compose a message with your account details and a description of the issue, or select **Call 9056569717** to call directly.
+
 ## Navigation Summary
 
 The application navigation is permission-aware. Depending on your role, you may see Dashboard, Companies, Employees, Salary Structure, Leaves, Leave Types, Payrolls, Payslips, Audit Logs, Roles, Permissions, Users, and Logout.

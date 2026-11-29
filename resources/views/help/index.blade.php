@@ -4,13 +4,19 @@
     <div class="page-shell" data-help-center>
         <section class="page-hero">
             <div>
-                <span class="eyebrow"><span class="material-symbols-rounded">menu_book</span> Product guide</span>
-                <h2>Find your way around {{ config('app.name') }}</h2>
-                <p>Follow verified setup and daily-use workflows, or search this guide for a specific task.</p>
+                <span class="eyebrow"><span class="material-symbols-rounded">support_agent</span> Support &amp; Contact</span>
+                <h2>How can we help?</h2>
+                <p>Browse the product guide, ask the support assistant, or contact our support team directly if you run into a problem.</p>
             </div>
             <div class="hero-actions">
                 <a class="btn btn-ghost" href="{{ route('chatbot.authenticated') }}" onclick="event.preventDefault(); document.querySelector('[data-chatbot-toggle]').click();">
                     <span class="material-symbols-rounded">support_agent</span> Ask support
+                </a>
+                <a class="btn btn-primary" href="mailto:dipanshukashyap.dev@gmail.com?subject={{ rawurlencode('Support request - '.config('app.name')) }}&amp;body={{ rawurlencode("Hello Help Center,\n\nI need help with the following issue:\n\n[Please describe your issue here]\n\nName: ".auth()->user()->name."\nAccount email: ".auth()->user()->email) }}">
+                    <span class="material-symbols-rounded">mail</span> Email support
+                </a>
+                <a class="btn btn-ghost" href="tel:+919056569717">
+                    <span class="material-symbols-rounded">call</span> Call 9056569717
                 </a>
             </div>
         </section>

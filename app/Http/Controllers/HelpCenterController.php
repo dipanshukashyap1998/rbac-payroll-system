@@ -17,7 +17,7 @@ class HelpCenterController extends Controller
         }
 
         return view('help.index', [
-            'title' => 'Help Center',
+            'title' => 'Support & Contact',
             'guideHtml' => Str::markdown(file_get_contents($path)),
         ]);
     }

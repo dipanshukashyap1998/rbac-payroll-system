@@ -573,7 +573,7 @@
             @endif
 
             <a class="{{ request()->routeIs('help.*') ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-300 hover:bg-white/10 hover:text-white' }} flex items-center gap-2 rounded-2xl px-3 py-2.5" href="{{ route('help.index') }}">
-                <span class="material-symbols-rounded">help</span> Help Center
+                <span class="material-symbols-rounded">support_agent</span> Support &amp; Contact
             </a>
         </nav>
     </aside>
