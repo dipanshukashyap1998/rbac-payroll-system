@@ -2,114 +2,75 @@
 
 namespace App\Http\Controllers;
 
+use App\DTO\DeleteEmployeeData;
+use App\DTO\EmployeeData;
+use App\Http\Requests\DeleteEmployeeRequest;
+use App\Http\Requests\StoreEmployeeRequest;
+use App\Http\Requests\UpdateEmployeeRequest;
 use App\Models\Employee;
-use App\Models\User;
+use App\Repositories\EmployeeRepository;
+use App\Services\EmployeeService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class EmployeeController extends Controller
 {
+    public function __construct(
+        private readonly EmployeeRepository $employees,
+        private readonly EmployeeService $employeeService,
+    ) {}
+
     public function index(Request $request): View
     {
-        $user = $request->user();
-
-        $query = Employee::query()->with(['user', 'company'])->latest();
-
-        if ($user->isAdmin()) {
-            $companyId = $user->ownedCompany()->value('id');
-            $query->where('company_id', $companyId);
-        }
-
-        if ($user->isEmployee()) {
-            $query->where('user_id', $user->id);
-        }
-
-        $employees = $query->paginate(10);
+        $employees = $this->employees->paginateFor($request->user());
 
         return view('employees.index', compact('employees'));
     }
 
     public function create(Request $request): View
     {
-        $user = $request->user();
-        abort_unless($user->isAdmin(), 403, 'Only admin can create employees.');
+        $this->employeeService->authorizeCreate($request->user());
 
-        $users = User::query()->orderBy('name')->get();
+        $users = $this->employees->users();
 
         return view('employees.create', compact('users'));
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(StoreEmployeeRequest $request): RedirectResponse
     {
-        $user = $request->user();
-        abort_unless($user->isAdmin(), 403, 'Only admin can create employees.');
-
-        $companyId = $user->ownedCompany()->value('id');
-
-        $data = $request->validate([
-            'user_id' => ['required', 'exists:users,id'],
-            'employee_code' => ['nullable', 'string', 'max:255'],
-            'designation' => ['nullable', 'string', 'max:255'],
-            'joining_date' => ['nullable', 'date'],
-            'status' => ['required', 'in:active,inactive'],
-        ]);
-
-        Employee::query()->create([
-            ...$data,
-            'company_id' => $companyId,
-        ]);
+        $this->employeeService->create($request->user(), EmployeeData::fromStoreRequest($request));
 
         return redirect()->route('employees.index')->with('status', 'Employee created successfully.');
     }
 
     public function edit(Request $request, Employee $employee): View
     {
-        $this->authorizeEmployeeEdit($request, $employee);
+        $this->employeeService->authorizeEmployeeEdit($request->user(), $employee);
 
-        $users = User::query()->orderBy('name')->get();
+        $users = $this->employees->users();
 
         return view('employees.edit', compact('employee', 'users'));
     }
 
-    public function update(Request $request, Employee $employee): RedirectResponse
+    public function update(UpdateEmployeeRequest $request, Employee $employee): RedirectResponse
     {
-        $this->authorizeEmployeeEdit($request, $employee);
-
-        $data = $request->validate([
-            'user_id' => ['required', 'exists:users,id'],
-            'employee_code' => ['nullable', 'string', 'max:255'],
-            'designation' => ['nullable', 'string', 'max:255'],
-            'joining_date' => ['nullable', 'date'],
-            'status' => ['required', 'in:active,inactive'],
-        ]);
-
-        $employee->update($data);
+        $this->employeeService->update($request->user(), $employee, EmployeeData::fromUpdateRequest($request));
 
         return redirect()->route('employees.index')->with('status', 'Employee updated successfully.');
     }
 
-    public function destroy(Request $request, Employee $employee): RedirectResponse
+    public function destroy(DeleteEmployeeRequest $request, Employee $employee): RedirectResponse
     {
-        $this->authorizeEmployeeEdit($request, $employee);
-
-        $employee->delete();
+        $this->employeeService->delete(
+            $request->user(),
+            $employee,
+            new DeleteEmployeeData(
+                actorId: (int) $request->user()->id,
+                employeeId: (int) $employee->id,
+            ),
+        );
 
         return redirect()->route('employees.index')->with('status', 'Employee deleted successfully.');
-    }
-
-    private function authorizeEmployeeEdit(Request $request, Employee $employee): void
-    {
-        $user = $request->user();
-
-        if (! $user->isAdmin()) {
-            abort(403, 'Only admin can manage employees.');
-        }
-
-        $companyId = $user->ownedCompany()->value('id');
-
-        if ((int) $employee->company_id !== (int) $companyId) {
-            abort(403, 'You can manage only employees in your company.');
-        }
     }
 }

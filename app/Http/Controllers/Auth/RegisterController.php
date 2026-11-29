@@ -2,13 +2,11 @@
 
 namespace App\Http\Controllers\Auth;
 
+use App\DTO\Auth\RegisterData;
 use App\Http\Controllers\Controller;
-use App\Models\Role;
-use App\Models\User;
+use App\Http\Requests\Auth\RegisterRequest;
+use App\Services\RegisterService;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\View\View;
 
 class RegisterController extends Controller
@@ -18,29 +16,9 @@ class RegisterController extends Controller
         return view('auth.register');
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(RegisterRequest $request, RegisterService $service): RedirectResponse
     {
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
-        ]);
-
-        DB::transaction(function () use ($data) {
-            $user = User::query()->create([
-                'name' => $data['name'],
-                'email' => $data['email'],
-                'password' => Hash::make($data['password']),
-                'is_active' => true,
-            ]);
-
-            $adminRole = Role::query()->firstOrCreate(['name' => 'admin']);
-
-            $user->userRoles()->create([
-                'role_id' => $adminRole->id,
-                'company_id' => null,
-            ]);
-        });
+        $service->register(RegisterData::fromRequest($request));
 
         return redirect()->route('login')->with('status', 'Registration successful. Please log in to continue.');
     }

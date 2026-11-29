@@ -2,8 +2,9 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Payslip;
+use App\DTO\PayslipIndexQueryData;
 use App\Services\LeavePolicyService;
+use App\Services\PayslipService;
 use App\Services\TaxCalculationService;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -12,7 +13,8 @@ class PayslipController extends Controller
 {
     public function __construct(
         private TaxCalculationService $taxService,
-        private LeavePolicyService $leavePolicyService
+        private LeavePolicyService $leavePolicyService,
+        private PayslipService $payslipService,
     ) {}
 
     public function index(Request $request): View
@@ -20,13 +22,8 @@ class PayslipController extends Controller
         $user = $request->user();
 
         if ($user->isAdmin()) {
-            $companyId = $user->ownedCompany()->value('id');
-
-            $payslips = Payslip::query()
-                ->with(['employee.user', 'payrollRun'])
-                ->whereHas('payrollRun', fn ($query) => $query->where('company_id', $companyId))
-                ->latest()
-                ->paginate(12);
+            $data = PayslipIndexQueryData::fromRequest($request);
+            $payslips = $this->payslipService->paginateForAdmin($data->userId);
 
             return view('payslips.index', [
                 'payslips' => $payslips,
@@ -37,28 +34,8 @@ class PayslipController extends Controller
         if ($user->isEmployee()) {
             $employee = $user->employeeProfile;
 
-            $current = now();
-            $previous = now()->subMonth();
-
-            $payslips = Payslip::query()
-                ->with(['payrollRun'])
-                ->where('employee_id', $employee?->id)
-                ->whereHas('payrollRun', function ($query) use ($current, $previous) {
-                    $query->whereIn('status', ['processed', 'paid'])
-                        ->where(function ($monthQuery) use ($current, $previous) {
-                            $monthQuery
-                                ->where(function ($q) use ($current) {
-                                    $q->where('year', $current->year)
-                                        ->where('month', $current->month);
-                                })
-                                ->orWhere(function ($q) use ($previous) {
-                                    $q->where('year', $previous->year)
-                                        ->where('month', $previous->month);
-                                });
-                        });
-                })
-                ->latest()
-                ->get();
+            $data = PayslipIndexQueryData::fromRequest($request);
+            $payslips = $this->payslipService->employeePayslips($employee?->id);
 
             return view('payslips.index', [
                 'payslips' => $payslips,
@@ -69,15 +46,15 @@ class PayslipController extends Controller
         abort(403, 'You are not allowed to view payslips.');
     }
 
-    public function show(Request $request, Payslip $payslip): View
+    public function show(Request $request, int $payslip): View
     {
         $user = $request->user();
+        $payslip = $this->payslipService->findWithRelations($payslip);
 
-        $payslip->load(['employee.user', 'payrollRun']);
         $breakdown = $this->buildPayslipBreakdown($payslip);
 
         if ($user->isAdmin()) {
-            $companyId = $user->ownedCompany()->value('id');
+            $companyId = $this->payslipService->companyIdForUser((int) $user->id);
 
             abort_unless($payslip->payrollRun?->company_id === $companyId, 403, 'You are not allowed to view this payslip.');
 
@@ -101,17 +78,14 @@ class PayslipController extends Controller
         abort(403, 'You are not allowed to view payslips.');
     }
 
-    private function buildPayslipBreakdown(Payslip $payslip): array
+    private function buildPayslipBreakdown(mixed $payslip): array
     {
         $taxBreakdown = $payslip->tax_breakdown ?? [];
         $leaveBreakdown = $payslip->leave_breakdown ?? [];
         $employee = $payslip->employee;
         $payroll = $payslip->payrollRun;
 
-        $salaryAssignment = $employee?->salaries()
-            ->with('salaryStructure.components')
-            ->latest('effective_from')
-            ->first();
+        $salaryAssignment = $this->payslipService->latestSalaryAssignment($payslip);
 
         if ($salaryAssignment?->salaryStructure) {
             $salaryStructure = $salaryAssignment->salaryStructure;

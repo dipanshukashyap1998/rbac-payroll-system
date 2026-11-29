@@ -3,26 +3,16 @@
 namespace App\Services;
 
 use App\DTO\ChatbotRequestData;
-use Illuminate\Http\Client\Factory as HttpFactory;
-use Illuminate\Http\Client\RequestException;
-use Illuminate\Support\Facades\Log;
-use RuntimeException;
+use App\Repositories\ChatbotRepository;
 
 class ChatbotService
 {
-    public function __construct(private readonly HttpFactory $http) {}
+    public function __construct(private readonly ChatbotRepository $repository) {}
 
     public function reply(ChatbotRequestData $data): string
     {
-        $apiKey = config('services.groq.key');
-        $baseUrl = config('services.groq.url', 'https://api.groq.com/openai/v1/chat/completions');
-        $model = config('services.groq.model', 'openai/gpt-oss-120b');
         $systemPrompt = config('services.groq.system_prompt', 'You are a helpful assistant.');
         $guidePath = base_path('resources/docs/product-guide.md');
-
-        if (empty($apiKey)) {
-            throw new RuntimeException('The Groq API key is not configured in services.groq.key.');
-        }
 
         $guide = is_file($guidePath)
             ? file_get_contents($guidePath)
@@ -55,50 +45,6 @@ class ChatbotService
             'content' => $data->message,
         ];
 
-        try {
-            $response = $this->http
-                ->withHeaders([
-                    'Authorization' => 'Bearer '.$apiKey,
-                    'Content-Type' => 'application/json',
-                ])
-                ->timeout((int) config('services.groq.timeout', 20))
-                ->post($baseUrl, [
-                    'model' => $model,
-                    'temperature' => 0.2,
-                    'max_tokens' => 220,
-                    'messages' => $messages,
-                ]);
-
-            if ($response->failed()) {
-                // Log full response body to see EXACT error from Groq
-                Log::error('Groq API Error Output', [
-                    'status' => $response->status(),
-                    'body' => $response->body(),
-                ]);
-            }
-
-            $response->throw();
-
-            $content = $response->json('choices.0.message.content');
-
-            if (! is_string($content) || trim($content) === '') {
-                throw new RuntimeException('The chatbot provider returned an empty response.');
-            }
-
-            return trim($content);
-        } catch (\Throwable $exception) {
-            $errorDetails = $exception->getMessage();
-
-            if ($exception instanceof RequestException && $exception->response) {
-                $errorDetails = $exception->response->body();
-            }
-
-            Log::warning('Chatbot provider request failed.', [
-                'exception' => $exception::class,
-                'response_body' => $errorDetails,
-            ]);
-
-            throw new RuntimeException('The chatbot is temporarily unavailable.', 0, $exception);
-        }
+        return $this->repository->reply($messages);
     }
 }
